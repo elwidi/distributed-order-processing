@@ -1,0 +1,9 @@
+
+.git
+.env
+.idea
+.vscode
+tmp/
+bin/
+vendor/
+*.log

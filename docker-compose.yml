@@ -1,0 +1,58 @@
+services:
+  api:
+    build:
+      context: .
+      target: dev
+
+    container_name: order-api
+
+    ports:
+      - "8085:8080"
+
+    volumes:
+      - .:/app
+      - go-mod-cache:/go/pkg/mod
+
+    environment:
+      APP_PORT: 8080
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: app
+      DB_PASSWORD: local_dev_only
+      DB_NAME: orders_db
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+
+    container_name: order-postgres
+
+    ports:
+      - "5433:5432"
+
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: local_dev_only
+      POSTGRES_DB: orders_db
+
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U app -d orders_db
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  go-mod-cache:
