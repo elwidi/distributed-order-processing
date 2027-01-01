@@ -25,4 +25,9 @@ type CreateOrderRequest struct {
 }
 
 
-var ErrOrderNotFound = errors.New("order not found")
+var (
+    ErrOrderNotFound = errors.New("order not found")
+    ErrOrderCannotBeCancelled = errors.New(
+        "order cannot be cancelled",
+    )
+)

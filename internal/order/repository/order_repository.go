@@ -153,3 +153,62 @@ func (r *OrderRepository) List(ctx context.Context) ([]order.Order, error) {
 
 	return orders, nil
 }
+
+func (r *OrderRepository) Cancel(
+    ctx context.Context,
+    id uuid.UUID,
+) (order.Order, error) {
+
+    query := `
+        UPDATE orders
+        SET status = 'CANCELLED',
+            updated_at = NOW()
+        WHERE id = $1
+          AND status = 'CREATED'
+        RETURNING
+            id,
+            customer_id,
+            status,
+            total_amount,
+            currency,
+            created_at,
+            updated_at
+    `
+
+    var o order.Order
+
+    err := r.DB.QueryRow(ctx, query, id).Scan(
+        &o.ID,
+        &o.CustomerID,
+        &o.Status,
+        &o.TotalAmount,
+        &o.Currency,
+        &o.CreatedAt,
+        &o.UpdatedAt,
+    )
+
+    if err == nil {
+        return o, nil
+    }
+
+    if !errors.Is(err, pgx.ErrNoRows) {
+        return order.Order{}, err
+    }
+
+    // No updated row: determine whether order exists.
+    err = r.DB.QueryRow(
+        ctx,
+        `SELECT id FROM orders WHERE id = $1`,
+        id,
+    ).Scan(&o.ID)
+
+    if errors.Is(err, pgx.ErrNoRows) {
+        return order.Order{}, order.ErrOrderNotFound
+    }
+
+    if err != nil {
+        return order.Order{}, err
+    }
+
+    return order.Order{}, order.ErrOrderCannotBeCancelled
+}

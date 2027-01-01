@@ -53,6 +53,12 @@ func main() {
 
 	mux.HandleFunc("GET /orders/{id}", orderHandler.GetOrder)
 
+
+	mux.HandleFunc(
+		"PATCH /orders/{id}/cancel",
+		orderHandler.CancelOrder,
+	)
+
 	log.Println("Order API listening on :8080")
 
 	log.Fatal(http.ListenAndServe(":8080", mux))

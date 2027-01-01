@@ -56,3 +56,12 @@ func (s *OrderService) GetOrder(
 func (s *OrderService) ListOrders(ctx context.Context) ([]order.Order, error) {
 	return s.Repository.List(ctx)
 }
+
+
+func (s *OrderService) CancelOrder(
+    ctx context.Context,
+    id uuid.UUID,
+) (order.Order, error) {
+
+    return s.Repository.Cancel(ctx, id)
+}

@@ -96,3 +96,56 @@ func (h *OrderHandler) ListOrders(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(results)
 }
+
+
+func (h *OrderHandler) CancelOrder(
+    w http.ResponseWriter,
+    r *http.Request,
+) {
+    id, err := uuid.Parse(r.PathValue("id"))
+    if err != nil {
+        http.Error(
+            w,
+            "Invalid order ID",
+            http.StatusBadRequest,
+        )
+        return
+    }
+
+    cancelledOrder, err := h.Service.CancelOrder(
+        r.Context(),
+        id,
+    )
+
+    if err != nil {
+        switch {
+        case errors.Is(err, order.ErrOrderNotFound):
+            http.Error(
+                w,
+                "Order not found",
+                http.StatusNotFound,
+            )
+
+        case errors.Is(err, order.ErrOrderCannotBeCancelled):
+            http.Error(
+                w,
+                "Order cannot be cancelled",
+                http.StatusConflict,
+            )
+
+        default:
+            http.Error(
+                w,
+                "Internal server error",
+                http.StatusInternalServerError,
+            )
+        }
+
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusOK)
+
+    json.NewEncoder(w).Encode(cancelledOrder)
+}
