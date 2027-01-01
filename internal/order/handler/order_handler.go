@@ -36,6 +36,10 @@ func (h *OrderHandler) CreateOrder(
 
 	result, err := h.Service.CreateOrder(r.Context(), req)
 	if err != nil {
+		if errors.Is(err, service.ErrOrderPublishFailed) {
+			http.Error(w, "Order was saved but event publishing failed", http.StatusInternalServerError)
+			return
+		}
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

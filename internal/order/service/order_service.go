@@ -4,22 +4,35 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
-	"github.com/google/uuid"
+
 	"distributed-order-processing/internal/order"
 	"distributed-order-processing/internal/order/repository"
+
+	"github.com/google/uuid"
 )
 
 type OrderService struct {
 	Repository *repository.OrderRepository
+	Publisher  OrderCreatedPublisher
 }
+
+type OrderCreatedPublisher interface {
+	PublishOrderCreated(context.Context, order.Order) error
+}
+
+var ErrOrderPublishFailed = errors.New("order.created publish failed")
 
 func NewOrderService(
 	repo *repository.OrderRepository,
+	publishers ...OrderCreatedPublisher,
 ) *OrderService {
-	return &OrderService{
-		Repository: repo,
+	svc := &OrderService{Repository: repo}
+	if len(publishers) > 0 {
+		svc.Publisher = publishers[0]
 	}
+	return svc
 }
 
 func (s *OrderService) CreateOrder(
@@ -41,7 +54,16 @@ func (s *OrderService) CreateOrder(
 		return nil, errors.New("currency must contain 3 characters")
 	}
 
-	return s.Repository.Create(ctx, req)
+	created, err := s.Repository.Create(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if s.Publisher != nil {
+		if err := s.Publisher.PublishOrderCreated(ctx, *created); err != nil {
+			return nil, fmt.Errorf("order persisted but %w: %w", ErrOrderPublishFailed, err)
+		}
+	}
+	return created, nil
 }
 
 

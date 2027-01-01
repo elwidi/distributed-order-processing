@@ -12,10 +12,10 @@ REST API sederhana untuk mengelola order menggunakan Go dan PostgreSQL. API meny
 
 ## Menjalankan project
 
-Pastikan Docker dan Docker Compose tersedia. Dari root project, nyalakan PostgreSQL:
+Pastikan Docker dan Docker Compose tersedia. Dari root project, nyalakan PostgreSQL dan broker Kafka KRaft:
 
 ```sh
-docker compose up -d postgres
+docker compose up -d postgres kafka
 ```
 
 Terapkan skema database satu kali:
@@ -30,7 +30,7 @@ Kemudian build dan jalankan API:
 docker compose up --build -d api
 ```
 
-API tersedia di `http://localhost:8085` dan PostgreSQL di `localhost:5433`. Untuk melihat log API atau menghentikan layanan:
+API tersedia di `http://localhost:8085`, PostgreSQL di `localhost:5433`, dan Kafka di `localhost:9092`. Untuk melihat log API atau menghentikan layanan:
 
 ```sh
 docker compose logs -f api
@@ -38,6 +38,7 @@ docker compose down
 ```
 
 Compose memakai database lokal `orders_db` dengan user `app`; nilai tersebut hanya untuk development dan didefinisikan di `docker-compose.yml`.
+API membaca `KAFKA_BROKERS` dan `KAFKA_TOPIC` dari environment. Compose mengaturnya ke `kafka:9092` dan `order-events`; broker berjalan sebagai satu node dengan KRaft.
 
 ## Endpoint
 
@@ -100,6 +101,8 @@ Request yang sukses mengembalikan objek order dengan status `CANCELLED`. Pemangg
 
 `cmd/api/main.go` mendaftarkan route HTTP. Handler memvalidasi input path/body dan memetakan hasil menjadi status HTTP. Service menerapkan validasi data create order dan meneruskan operasi ke repository. Repository menjalankan query PostgreSQL. Skema dan batasan status order ada di `migrations/001_create_orders.sql`; status yang diizinkan saat ini adalah `CREATED` dan `CANCELLED`.
 
+Setelah PostgreSQL berhasil menyimpan order, service menerbitkan envelope JSON `order.created` ke topic Kafka yang dikonfigurasi, dengan ID order sebagai Kafka key. Jika publish gagal, API mengembalikan `500` dan memberi tahu bahwa order sudah tersimpan tetapi event belum terkirim. Insert database dan publish Kafka adalah dua operasi terpisah, sehingga kegagalan proses atau broker di antaranya dapat meninggalkan order tanpa event. Batasan dual-write ini tetap ada sampai transactional outbox diterapkan.
+
 | Kondisi umum | HTTP status |
 | --- | ---: |
 | JSON create tidak valid atau field create tidak valid | `400 Bad Request` |
@@ -110,10 +113,10 @@ Request yang sukses mengembalikan objek order dengan status `CANCELLED`. Pemangg
 
 ## Test
 
-Perintah verifikasi seluruh package:
+Perintah test seluruh package:
 
 ```sh
 go test ./...
 ```
 
-Hasil pengecekan pada sesi dokumentasi ini: perintah belum dapat dijalankan karena executable `go` tidak tersedia (`go: command not found`). Repository juga belum memiliki file test Go. Jadi belum ada hasil test pass/fail yang dapat dicatat; jalankan perintah di lingkungan dengan Go 1.25 untuk memverifikasi package.
+Test mencakup serialisasi event serta record, error, dan close pada producer. Jalankan perintah di lingkungan dengan Go 1.25 untuk memverifikasi seluruh package.
